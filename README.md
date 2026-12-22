@@ -1,55 +1,48 @@
-# Trackback Campus — full-stack project
+# Trackback Django backend
 
-Campus lost-and-found web application based on the supplied SRS.
+Django REST Framework + SQLite API with JWT authentication and Django Admin.
 
-## Stack
-- Frontend: React 18 + Vite + Lucide icons
-- Backend: Django + Django REST Framework
-- Authentication: JWT access/refresh tokens
-- Database: SQLite (as specified in the SRS)
-- Administration: Django Admin at `/admin/`
-- Uploads: Django media storage with image type and size validation
+## Requirements
+- Python 3.10+
+- pip
 
-## Quick start (Windows)
-1. Install Python 3.10+ and Node.js 18+.
-2. Extract this ZIP.
-3. Double-click `start-trackback.bat`.
-4. The script creates a project-local Python virtual environment and always uses that environment's exact Python executable for dependency installation, Django checks, migrations and server startup. It checks for an existing Django superuser before prompting you to create one.
-5. Open the Vite URL shown in the terminal (usually http://localhost:5173).
-6. Open Django Admin at http://127.0.0.1:8000/admin/ and sign in with the superuser you created.
+## Windows setup
+From the `backend` directory:
 
-If the batch script is blocked, run backend setup manually using `backend/README.md`, then in a second terminal run `npm install` and `npm run dev` from the project root.
+```bat
+py -m venv .venv
+.venv\Scripts\activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python manage.py makemigrations core
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
 
-## Implemented workflows
-- Public visitors browse approved found-item reports.
-- Students and campus staff register and sign in with JWT authentication.
-- Authenticated users create lost/found reports and optionally upload JPG/PNG/WebP images.
-- Users view their reports and mark their own reports as recovered.
-- The backend compares item name, category, description keywords, campus location and date proximity.
-- Potential matches create database records and in-app notifications for both report owners.
-- Administrators can moderate reports in the frontend and manage users, reports, matches, notifications and moderation records in Django Admin.
-- Protected admin statistics and moderation APIs.
-
-## Django admin
-Create a superuser during first startup. Django Admin is a real server-side administrative interface, not a frontend role simulation. User management, report moderation, matches, notifications and moderation audit logs are registered there. Never share superuser credentials.
+- API health: http://127.0.0.1:8000/api/health/
+- Django Admin: http://127.0.0.1:8000/admin/
+- API root: http://127.0.0.1:8000/api/
 
 ## API
-See `backend/README.md` for endpoints and setup details. Default API base is `http://127.0.0.1:8000/api`; override with `VITE_API_URL` in a `.env` file in the project root.
+- `POST /api/auth/register/` — student/staff registration
+- `POST /api/auth/login/` — JWT login (username or email)
+- `GET /api/reports/` — public approved found reports
+- `POST /api/reports/` — authenticated lost/found report (multipart supported)
+- `GET /api/reports/mine/` — current user's reports
+- `POST /api/reports/{id}/recover/` — owner/admin closes report
+- `GET /api/matches/` — matches involving current user
+- `GET /api/notifications/` — current user's notifications
+- `POST /api/notifications/read-all/` — mark notifications read
+- `GET /api/admin/stats/` — admin-only statistics
+- `GET /api/reports/moderation/` — admin moderation queue
+- `POST /api/reports/{id}/moderate/` — admin approves/rejects report
 
-## Notes and production hardening
-- The project is configured for local development (`DEBUG=True`, local CORS origins and SQLite). Before deployment, set a strong `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, production `DJANGO_ALLOWED_HOSTS`, HTTPS, secure cookies, and an appropriate production database/media store.
-- SQLite is retained to match the SRS. For high concurrent production use, migrate to PostgreSQL.
-- In-app notifications are persisted. Email, SMS and push delivery are not included.
-- Matching uses an explainable heuristic score, not machine learning. A match is only a lead; campus staff/owners must verify ownership.
-- The SRS lists GPS live tracking, CCTV integration, inter-university sharing and built-in chat as out of scope; they are not included.
+## Admin access
+Create a Django superuser with `createsuperuser`. Django Admin manages users, reports, matches, notifications and moderation logs. A user with `is_staff=True` or role `admin` can access the protected moderation API. Never expose a superuser account to ordinary users.
 
-## Server URLs
-- Frontend: `http://localhost:5173/`
-- Django API status: `http://127.0.0.1:8000/`
-- API health: `http://127.0.0.1:8000/api/health/`
-- Django Admin: `http://127.0.0.1:8000/admin/`
+## Matching
+When a report is created or approved, the matching service compares item name, category, description terms, campus location and date proximity. A score of 45/100 or more creates a match and in-app notifications for both report owners. A match is a lead and does not prove ownership.
 
-The Django root URL returns a JSON service-status response; it is not the React frontend. The favicon endpoint returns HTTP 204 to avoid an unnecessary missing-favicon 404.
-
-## Verification
-The launcher explicitly binds pip and Django commands to `backend\.venv\Scripts\python.exe`, preventing a global-Python/virtual-environment mismatch. The project source was reviewed and the frontend JSX had previously been syntax-transpiled. A full runtime and production-build test still needs to be run on a machine with package-registry access; no software can be guaranteed error-free on every Windows configuration.
+## Production checklist
+Set a strong secret key from environment variables, `DEBUG=False`, real `ALLOWED_HOSTS`, HTTPS, secure cookies, a production database, persistent media storage, backups, and rate-limit/review policies. SQLite is retained to match the supplied SRS and is suitable for development/small campus deployments; consider PostgreSQL for concurrent production workloads. Add email/push delivery if notifications must reach users outside the web app.
